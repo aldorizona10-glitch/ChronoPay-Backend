@@ -1,8 +1,11 @@
 import { CheckoutSession, CheckoutSessionStatus } from "../../types/checkout.js";
 import { query as defaultQuery } from "../../db/pool.js";
-import { QueryResult } from "pg";
+import { PoolClient, QueryResult } from "pg";
 
 type QueryFn = (text: string, params?: unknown[]) => Promise<QueryResult>;
+
+/** A queryable target: either the shared pool query fn or a transaction's PoolClient. */
+export type Queryable = QueryFn | PoolClient;
 
 /**
  * PostgreSQL repository for checkout sessions.
@@ -65,6 +68,24 @@ export class PgCheckoutSessionRepository {
       metadata?: Record<string, string | number | boolean>;
     },
   ): Promise<CheckoutSession> {
+    return this.updateSessionWithClient(this.dbQuery, id, fields);
+  }
+
+  /**
+   * Transactional variant: pass a PoolClient so the UPDATE runs inside the
+   * caller's transaction — used together with OutboxPublisher.publish() so
+   * the state change and the outbox event row commit atomically.
+   */
+  async updateSessionWithClient(
+    client: Queryable,
+    id: string,
+    fields: {
+      status: CheckoutSessionStatus;
+      updatedAt: number;
+      paymentToken?: string;
+      metadata?: Record<string, string | number | boolean>;
+    },
+  ): Promise<CheckoutSession> {
     const sql = `
       UPDATE checkout_sessions
       SET status        = $2,
@@ -74,13 +95,9 @@ export class PgCheckoutSessionRepository {
       WHERE id = $1
       RETURNING *
     `;
-    const res = await this.dbQuery(sql, [
-      id,
-      fields.status,
-      fields.updatedAt,
-      fields.paymentToken ?? null,
-      fields.metadata ? JSON.stringify(fields.metadata) : null,
-    ]);
+    const res = await (typeof client === 'function'
+      ? client(sql, [id, fields.status, fields.updatedAt, fields.paymentToken ?? null, fields.metadata ? JSON.stringify(fields.metadata) : null])
+      : client.query(sql, [id, fields.status, fields.updatedAt, fields.paymentToken ?? null, fields.metadata ? JSON.stringify(fields.metadata) : null]));
     return this.mapRow(res.rows[0]);
   }
 
