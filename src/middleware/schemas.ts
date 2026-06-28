@@ -85,3 +85,54 @@ export const CreateBookingIntentBodySchema = z
   .strip();
 
 export type CreateBookingIntentBody = z.infer<typeof CreateBookingIntentBodySchema>;
+
+// ─── Slot Bundles ─────────────────────────────────────────────────────────────
+
+/**
+ * Schema for POST /api/v1/bundles body.
+ *
+ * Fields:
+ *   - name             non-empty string
+ *   - description      optional string
+ *   - totalSlots        integer > 0 (N — total slots in the bundle)
+ *   - pickCount         integer > 0, <= totalSlots (M — how many buyer can redeem)
+ *   - priceCents        integer >= 0 (bundle price in cents)
+ *   - discountPercent   integer 0-100 (applied to sum of slot prices)
+ *   - inventory         integer >= 0 (number of bundles available for purchase)
+ *   - slotIds           array of UUID strings (1 to totalSlots items)
+ */
+export const CreateBundleBodySchema = z
+  .object({
+    name: z.string().min(1, { message: "name must be a non-empty string" }),
+    description: z.string().optional(),
+    totalSlots: z.number().int().positive({ message: "totalSlots must be a positive integer" }),
+    pickCount: z.number().int().positive({ message: "pickCount must be a positive integer" }),
+    priceCents: z.number().int().nonnegative({ message: "priceCents must be a non-negative integer" }),
+    discountPercent: z.number().int().min(0).max(100).default(0),
+    inventory: z.number().int().nonnegative({ message: "inventory must be a non-negative integer" }),
+    slotIds: z.array(z.string().uuid()).min(1, { message: "slotIds must contain at least one UUID" }),
+  })
+  .refine((data) => data.pickCount <= data.totalSlots, {
+    message: "pickCount must be <= totalSlots",
+    path: ["pickCount"],
+  })
+  .strip();
+
+export type CreateBundleBody = z.infer<typeof CreateBundleBodySchema>;
+
+/**
+ * Schema for PATCH /api/v1/bundles/:id body.
+ * All fields optional — only provided fields are updated.
+ */
+export const UpdateBundleBodySchema = z
+  .object({
+    name: z.string().min(1).optional(),
+    description: z.string().optional(),
+    priceCents: z.number().int().nonnegative().optional(),
+    discountPercent: z.number().int().min(0).max(100).optional(),
+    inventory: z.number().int().nonnegative().optional(),
+    status: z.enum(["available", "sold_out", "discontinued"]).optional(),
+  })
+  .strip();
+
+export type UpdateBundleBody = z.infer<typeof UpdateBundleBodySchema>;

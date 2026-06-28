@@ -17,6 +17,7 @@ import { migration as migration005 } from "./005_add_token_references_to_booking
 import { migration as migration006 } from "./006_create_reminders_table.js";
 import { migration as migration007 } from "./007_create_checkout_sessions_table.js";
 import { migration as migration009 } from "./009_create_event_outbox_table.js";
+import { migration as migration010 } from "./010_create_slot_bundles_table.js";
 
 export const migrations: Migration[] = [
   migration001,
@@ -27,6 +28,7 @@ export const migrations: Migration[] = [
   migration006,
   migration007,
   migration009,
+  migration010,
 ];
 
 // ─── Duplicate-ID guard ───────────────────────────────────────────────────────
